@@ -1,0 +1,91 @@
+package com.casa.pleer.ui.library
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.casa.pleer.domain.Track
+
+private val AUDIO_PERMISSION =
+    if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+    else Manifest.permission.READ_EXTERNAL_STORAGE
+
+@Composable
+fun LibraryScreen(viewModel: LibraryViewModel = viewModel()) {
+    val context = LocalContext.current
+    var granted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, AUDIO_PERMISSION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    val state by viewModel.state.collectAsState()
+
+    LaunchedEffect(granted) { if (granted) viewModel.refresh() }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when {
+            !granted -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(24.dp),
+            ) {
+                Text("Casa Pleer needs access to your audio files to build the library.")
+                Button(onClick = { launcher.launch(AUDIO_PERMISSION) }) { Text("Grant access") }
+            }
+            else -> when (val s = state) {
+                LibraryState.Loading -> CircularProgressIndicator()
+                LibraryState.Empty -> Text("No music found on this device.")
+                is LibraryState.Error -> Text("Error: ${s.message}")
+                is LibraryState.Loaded -> TrackList(s.tracks)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackList(tracks: List<Track>) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(tracks, key = { it.id }) { track ->
+            ListItem(
+                headlineContent = { Text(track.title, maxLines = 1) },
+                supportingContent = {
+                    Text(listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" • "), maxLines = 1)
+                },
+                trailingContent = { Text(formatDuration(track.durationMs)) },
+            )
+            HorizontalDivider()
+        }
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    val total = ms / 1000
+    return "%d:%02d".format(total / 60, total % 60)
+}
