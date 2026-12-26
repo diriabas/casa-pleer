@@ -5,13 +5,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -37,7 +38,11 @@ private val AUDIO_PERMISSION =
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel = viewModel()) {
+fun LibraryScreen(
+    onTrackClick: (tracks: List<Track>, index: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: LibraryViewModel = viewModel(),
+) {
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(
@@ -49,7 +54,7 @@ fun LibraryScreen(viewModel: LibraryViewModel = viewModel()) {
 
     LaunchedEffect(granted) { if (granted) viewModel.refresh() }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
             !granted -> Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -63,17 +68,18 @@ fun LibraryScreen(viewModel: LibraryViewModel = viewModel()) {
                 LibraryState.Loading -> CircularProgressIndicator()
                 LibraryState.Empty -> Text("No music found on this device.")
                 is LibraryState.Error -> Text("Error: ${s.message}")
-                is LibraryState.Loaded -> TrackList(s.tracks)
+                is LibraryState.Loaded -> TrackList(s.tracks, onTrackClick)
             }
         }
     }
 }
 
 @Composable
-private fun TrackList(tracks: List<Track>) {
+private fun TrackList(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
-        items(tracks, key = { it.id }) { track ->
+        itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
             ListItem(
+                modifier = Modifier.clickable { onTrackClick(tracks, index) },
                 headlineContent = { Text(track.title, maxLines = 1) },
                 supportingContent = {
                     Text(listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" • "), maxLines = 1)

@@ -1,0 +1,85 @@
+package com.casa.pleer.ui.player
+
+import android.app.Application
+import android.content.ComponentName
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.casa.pleer.domain.Track
+import com.casa.pleer.playback.PlaybackService
+import com.casa.pleer.playback.toMediaItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class PlayerState(
+    val hasMedia: Boolean = false,
+    val title: String = "",
+    val artist: String = "",
+    val artworkUri: Uri? = null,
+    val isPlaying: Boolean = false,
+)
+
+class PlayerViewModel(app: Application) : AndroidViewModel(app) {
+
+    private var controller: MediaController? = null
+    private val _state = MutableStateFlow(PlayerState())
+    val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = publish(player)
+    }
+
+    init {
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        val future = MediaController.Builder(app, token).buildAsync()
+        future.addListener(
+            {
+                runCatching { future.get() }.getOrNull()?.let { c ->
+                    controller = c
+                    c.addListener(listener)
+                    publish(c)
+                }
+            },
+            ContextCompat.getMainExecutor(app),
+        )
+    }
+
+    private fun publish(player: Player) {
+        val md = player.mediaMetadata
+        _state.value = PlayerState(
+            hasMedia = player.currentMediaItem != null,
+            title = md.title?.toString().orEmpty(),
+            artist = md.artist?.toString().orEmpty(),
+            artworkUri = md.artworkUri,
+            isPlaying = player.isPlaying,
+        )
+    }
+
+    fun play(tracks: List<Track>, startIndex: Int) {
+        val c = controller ?: return
+        c.setMediaItems(tracks.map { it.toMediaItem() }, startIndex, 0L)
+        c.prepare()
+        c.play()
+    }
+
+    fun togglePlayPause() {
+        val c = controller ?: return
+        if (c.isPlaying) c.pause() else c.play()
+    }
+
+    fun next() {
+        controller?.seekToNext()
+    }
+
+    override fun onCleared() {
+        controller?.run {
+            removeListener(listener)
+            release()
+        }
+        controller = null
+    }
+}
