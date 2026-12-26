@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,24 +55,34 @@ fun LibraryScreen(
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     val state by viewModel.state.collectAsState()
+    val versionName = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+    }
 
     LaunchedEffect(granted) { if (granted) viewModel.refresh() }
 
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        when {
-            !granted -> Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(24.dp),
-            ) {
-                Text("Casa Pleer needs access to your audio files to build the library.")
-                Button(onClick = { launcher.launch(AUDIO_PERMISSION) }) { Text("Grant access") }
-            }
-            else -> when (val s = state) {
-                LibraryState.Loading -> CircularProgressIndicator()
-                LibraryState.Empty -> Text("No music found on this device.")
-                is LibraryState.Error -> Text("Error: ${s.message}")
-                is LibraryState.Loaded -> TrackList(s.tracks, onTrackClick)
+    Column(modifier.fillMaxSize()) {
+        Text(
+            "Casa Pleer v$versionName",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            when {
+                !granted -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(24.dp),
+                ) {
+                    Text("Casa Pleer needs access to your audio files to build the library.")
+                    Button(onClick = { launcher.launch(AUDIO_PERMISSION) }) { Text("Grant access") }
+                }
+                else -> when (val s = state) {
+                    LibraryState.Loading -> CircularProgressIndicator()
+                    LibraryState.Empty -> Text("No music found on this device.")
+                    is LibraryState.Error -> Text("Error: ${s.message}")
+                    is LibraryState.Loaded -> TrackList(s.tracks, onTrackClick)
+                }
             }
         }
     }
