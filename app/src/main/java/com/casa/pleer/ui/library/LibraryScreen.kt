@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -410,7 +412,7 @@ private fun TrackColumn(
             modifier = modifier.fillMaxWidth(),
             contentPadding = PaddingValues(8.dp),
         ) {
-            itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
+            gridItemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
                 Column(
                     Modifier
                         .padding(4.dp)
@@ -480,7 +482,7 @@ private fun FolderList(folders: List<FolderInfo>, tiles: Boolean, onOpen: (Strin
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(8.dp),
         ) {
-            items(folders, key = { it.path }) { f ->
+            gridItems(folders, key = { it.path }) { f ->
                 Column(
                     Modifier
                         .padding(4.dp)
@@ -546,7 +548,7 @@ private fun PlaylistList(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(8.dp),
             ) {
-                items(playlists, key = { it.id }) { p ->
+                gridItems(playlists, key = { it.id }) { p ->
                     Box(
                         Modifier
                             .padding(4.dp)
