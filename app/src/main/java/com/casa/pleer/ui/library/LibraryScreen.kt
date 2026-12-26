@@ -3,6 +3,8 @@ package com.casa.pleer.ui.library
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -11,15 +13,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,9 +51,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.casa.pleer.data.Playlist
+import com.casa.pleer.data.PlaylistRepository
 import com.casa.pleer.domain.Track
 import com.casa.pleer.ui.components.Artwork
 import com.casa.pleer.ui.theme.glass
@@ -49,6 +64,9 @@ import com.casa.pleer.ui.theme.glass
 private val AUDIO_PERMISSION =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
     else Manifest.permission.READ_EXTERNAL_STORAGE
+
+private data class TrackAction(val track: Track, val fromPlaylistId: String?)
+private data class FolderInfo(val path: String, val name: String, val tracks: List<Track>)
 
 @Composable
 fun LibraryScreen(
@@ -58,6 +76,7 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = viewModel(),
 ) {
     val context = LocalContext.current
+    remember(context) { PlaylistRepository.init(context) }
     var granted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, AUDIO_PERMISSION) == PackageManager.PERMISSION_GRANTED
@@ -78,7 +97,7 @@ fun LibraryScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Casa Pleer v$versionName", style = MaterialTheme.typography.labelSmall)
-            TextButton(onClick = onOpenSettings) { Text("Settings") }
+            TextButton(onClick = onOpenSettings) { Text("Настройки") }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
@@ -87,14 +106,14 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(24.dp),
                 ) {
-                    Text("Casa Pleer needs access to your audio files to build the library.")
-                    Button(onClick = { launcher.launch(AUDIO_PERMISSION) }) { Text("Grant access") }
+                    Text("Casa Pleer нужен доступ к аудиофайлам, чтобы собрать библиотеку.")
+                    Button(onClick = { launcher.launch(AUDIO_PERMISSION) }) { Text("Разрешить доступ") }
                 }
                 else -> when (val s = state) {
                     LibraryState.Loading -> CircularProgressIndicator()
-                    LibraryState.Empty -> Text("No music found on this device.")
-                    is LibraryState.Error -> Text("Error: ${s.message}")
-                    is LibraryState.Loaded -> TrackList(s.tracks, onTrackClick)
+                    LibraryState.Empty -> Text("Музыка на устройстве не найдена.")
+                    is LibraryState.Error -> Text("Ошибка: ${s.message}")
+                    is LibraryState.Loaded -> LibraryContent(s.tracks, onTrackClick)
                 }
             }
         }
@@ -102,7 +121,213 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun TrackList(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> Unit) {
+private fun LibraryContent(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> Unit) {
+    val context = LocalContext.current
+    val playlists by PlaylistRepository.playlists.collectAsState()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var openFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    var openPlaylist by rememberSaveable { mutableStateOf<String?>(null) }
+    var action by remember { mutableStateOf<TrackAction?>(null) }
+    var pickTracks by remember { mutableStateOf<List<Track>?>(null) }
+    var newFor by remember { mutableStateOf<List<Track>?>(null) }
+    var showNew by remember { mutableStateOf(false) }
+    var renameId by remember { mutableStateOf<String?>(null) }
+    var deleteId by remember { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = openFolder != null || openPlaylist != null) {
+        openFolder = null
+        openPlaylist = null
+    }
+
+    val folders = remember(tracks) {
+        tracks.groupBy { it.folder }
+            .map { (path, list) -> FolderInfo(path, path.substringAfterLast('/').ifBlank { "Корень" }, list) }
+            .sortedBy { it.name.lowercase() }
+    }
+    val trackById = remember(tracks) { tracks.associateBy { it.id } }
+    val folder = openFolder?.let { path -> folders.firstOrNull { it.path == path } }
+    val playlist = openPlaylist?.let { id -> playlists.firstOrNull { it.id == id } }
+
+    LaunchedEffect(playlist, openPlaylist) {
+        if (openPlaylist != null && playlist == null) openPlaylist = null
+    }
+
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+    Column(Modifier.fillMaxSize()) {
+        when {
+            folder != null -> {
+                DetailHeader(
+                    title = folder.name,
+                    subtitle = "${folder.path}\n${folder.tracks.size} ${trackWord(folder.tracks.size)}",
+                    onBack = { openFolder = null },
+                    onPlay = { if (folder.tracks.isNotEmpty()) onTrackClick(folder.tracks, 0) },
+                    secondLabel = "＋ В плейлист",
+                    onSecond = { pickTracks = folder.tracks },
+                )
+                TrackColumn(
+                    folder.tracks,
+                    Modifier.weight(1f),
+                    onClick = { i -> onTrackClick(folder.tracks, i) },
+                    onMenu = { action = TrackAction(it, null) },
+                )
+            }
+            playlist != null -> {
+                val list = playlist.trackIds.mapNotNull { trackById[it] }
+                DetailHeader(
+                    title = playlist.name,
+                    subtitle = "${list.size} ${trackWord(list.size)}",
+                    onBack = { openPlaylist = null },
+                    onPlay = { if (list.isNotEmpty()) onTrackClick(list, 0) },
+                    secondLabel = "Переименовать",
+                    onSecond = { renameId = playlist.id },
+                )
+                if (list.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text("Плейлист пуст. Добавляйте треки через ⋮ во вкладках «Все» и «Папки».")
+                    }
+                } else {
+                    TrackColumn(
+                        list,
+                        Modifier.weight(1f),
+                        onClick = { i -> onTrackClick(list, i) },
+                        onMenu = { action = TrackAction(it, playlist.id) },
+                    )
+                }
+            }
+            else -> {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("Все", "Папки", "Плейлисты").forEachIndexed { i, title ->
+                        FilterChip(selected = tab == i, onClick = { tab = i }, label = { Text(title) })
+                    }
+                }
+                when (tab) {
+                    0 -> AllTracks(tracks, onTrackClick) { action = TrackAction(it, null) }
+                    1 -> FolderList(folders) { openFolder = it }
+                    else -> PlaylistList(
+                        playlists = playlists,
+                        onOpen = { openPlaylist = it },
+                        onNew = { showNew = true },
+                        onRename = { renameId = it },
+                        onDelete = { deleteId = it },
+                    )
+                }
+            }
+        }
+    }
+
+    action?.let { a ->
+        AlertDialog(
+            onDismissRequest = { action = null },
+            title = { Text(a.track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column {
+                    TextButton(onClick = {
+                        pickTracks = listOf(a.track)
+                        action = null
+                    }) { Text("Добавить в плейлист") }
+                    if (a.fromPlaylistId != null) {
+                        TextButton(onClick = {
+                            PlaylistRepository.removeTrack(a.fromPlaylistId, a.track.id)
+                            action = null
+                        }) { Text("Убрать из плейлиста") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { action = null }) { Text("Закрыть") } },
+        )
+    }
+
+    pickTracks?.let { list ->
+        AlertDialog(
+            onDismissRequest = { pickTracks = null },
+            title = { Text("Добавить в плейлист") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TextButton(onClick = {
+                        newFor = list
+                        pickTracks = null
+                    }) { Text("＋ Новый плейлист") }
+                    playlists.forEach { p ->
+                        TextButton(onClick = {
+                            PlaylistRepository.addTracks(p.id, list.map { it.id })
+                            toast("Добавлено в «${p.name}»")
+                            pickTracks = null
+                        }) { Text("${p.name} (${p.trackIds.size})") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickTracks = null }) { Text("Отмена") } },
+        )
+    }
+
+    if (showNew) {
+        NameDialog(
+            title = "Новый плейлист",
+            initial = "",
+            confirmLabel = "Создать",
+            onConfirm = {
+                PlaylistRepository.create(it)
+                showNew = false
+            },
+            onDismiss = { showNew = false },
+        )
+    }
+
+    newFor?.let { list ->
+        NameDialog(
+            title = "Новый плейлист",
+            initial = "",
+            confirmLabel = "Создать",
+            onConfirm = { name ->
+                val id = PlaylistRepository.create(name)
+                PlaylistRepository.addTracks(id, list.map { it.id })
+                toast("Добавлено в «$name»")
+                newFor = null
+            },
+            onDismiss = { newFor = null },
+        )
+    }
+
+    renameId?.let { id ->
+        NameDialog(
+            title = "Переименовать плейлист",
+            initial = playlists.firstOrNull { it.id == id }?.name.orEmpty(),
+            confirmLabel = "Сохранить",
+            onConfirm = {
+                PlaylistRepository.rename(id, it)
+                renameId = null
+            },
+            onDismiss = { renameId = null },
+        )
+    }
+
+    deleteId?.let { id ->
+        val name = playlists.firstOrNull { it.id == id }?.name.orEmpty()
+        AlertDialog(
+            onDismissRequest = { deleteId = null },
+            title = { Text("Удалить плейлист?") },
+            text = { Text("«$name» будет удалён. Сами песни останутся на устройстве.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    PlaylistRepository.delete(id)
+                    deleteId = null
+                }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } },
+        )
+    }
+}
+
+@Composable
+private fun AllTracks(
+    tracks: List<Track>,
+    onTrackClick: (List<Track>, Int) -> Unit,
+    onMenu: (Track) -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(tracks, query) {
         val q = query.trim()
@@ -120,9 +345,9 @@ private fun TrackList(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> U
             onValueChange = { query = it },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
-            placeholder = { Text("Search title, artist, album") },
+            placeholder = { Text("Поиск: название, исполнитель, альбом") },
             trailingIcon = {
-                if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Clear") }
+                if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Очистить") }
             },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = onS.copy(alpha = 0.10f),
@@ -134,33 +359,204 @@ private fun TrackList(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> U
         )
         if (filtered.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("Nothing found.")
+                Text("Ничего не найдено.")
             }
         } else {
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
-                itemsIndexed(filtered, key = { _, t -> t.id }) { index, track ->
-                    ListItem(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                            .glass(RoundedCornerShape(16.dp))
-                            .clickable { onTrackClick(filtered, index) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        leadingContent = { Artwork(track.artworkUri, Modifier.size(48.dp)) },
-                        headlineContent = { Text(track.title, maxLines = 1) },
-                        supportingContent = {
-                            Text(
-                                listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" • "),
-                                maxLines = 1,
-                            )
-                        },
-                        trailingContent = { Text(formatDuration(track.durationMs)) },
+            TrackColumn(
+                filtered,
+                Modifier.weight(1f),
+                onClick = { i -> onTrackClick(filtered, i) },
+                onMenu = onMenu,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackColumn(
+    tracks: List<Track>,
+    modifier: Modifier,
+    onClick: (Int) -> Unit,
+    onMenu: (Track) -> Unit,
+) {
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp)) {
+        itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
+            ListItem(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .glass(RoundedCornerShape(16.dp))
+                    .clickable { onClick(index) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Artwork(track.artworkUri, Modifier.size(48.dp)) },
+                headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingContent = {
+                    Text(
+                        listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" • "),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatDuration(track.durationMs))
+                        Text(
+                            "⋮",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.clickable { onMenu(track) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderList(folders: List<FolderInfo>, onOpen: (String) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
+        items(folders, key = { it.path }) { f ->
+            GlassCard(onClick = { onOpen(f.path) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("📁", style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(f.path, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(f.tracks.size.toString())
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlaylistList(
+    playlists: List<Playlist>,
+    onOpen: (String) -> Unit,
+    onNew: () -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Button(onClick = onNew, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text("＋ Новый плейлист")
+        }
+        if (playlists.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text("Плейлистов пока нет. Создайте первый или добавьте трек через ⋮.")
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp)) {
+                items(playlists, key = { it.id }) { p ->
+                    var menu by remember { mutableStateOf(false) }
+                    GlassCard(onClick = { onOpen(p.id) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("🎵", style = MaterialTheme.typography.headlineSmall)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${p.trackIds.size} ${trackWord(p.trackIds.size)}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Box {
+                                Text(
+                                    "⋮",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    modifier = Modifier.clickable { menu = true }.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Переименовать") },
+                                        onClick = {
+                                            menu = false
+                                            onRename(p.id)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Удалить") },
+                                        onClick = {
+                                            menu = false
+                                            onDelete(p.id)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailHeader(
+    title: String,
+    subtitle: String,
+    onBack: () -> Unit,
+    onPlay: () -> Unit,
+    secondLabel: String,
+    onSecond: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        TextButton(onClick = onBack) { Text("← Назад") }
+        Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onPlay) { Text("▶ Играть") }
+            TextButton(onClick = onSecond) { Text(secondLabel) }
+        }
+    }
+}
+
+@Composable
+private fun GlassCard(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .glass(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+    ) { content() }
+}
+
+@Composable
+private fun NameDialog(
+    title: String,
+    initial: String,
+    confirmLabel: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                label = { Text("Название") },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { if (text.isNotBlank()) onConfirm(text.trim()) }) { Text(confirmLabel) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
+}
+
+private fun trackWord(n: Int): String {
+    val mod100 = n % 100
+    val mod10 = n % 10
+    return when {
+        mod100 in 11..14 -> "треков"
+        mod10 == 1 -> "трек"
+        mod10 in 2..4 -> "трека"
+        else -> "треков"
     }
 }
 

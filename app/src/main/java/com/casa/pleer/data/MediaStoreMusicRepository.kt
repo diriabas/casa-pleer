@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 
 class MediaStoreMusicRepository(private val context: Context) {
 
+    @Suppress("DEPRECATION")
     suspend fun loadTracks(minDurationMs: Long = 10_000L): List<Track> = withContext(Dispatchers.IO) {
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
@@ -20,6 +21,7 @@ class MediaStoreMusicRepository(private val context: Context) {
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATA,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
         val args = arrayOf(minDurationMs.toString())
@@ -32,9 +34,11 @@ class MediaStoreMusicRepository(private val context: Context) {
             val albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val dataCol = c.getColumnIndex(MediaStore.Audio.Media.DATA)
             while (c.moveToNext()) {
                 val id = c.getLong(idCol)
                 val albumId = c.getLong(albumIdCol)
+                val path = if (dataCol >= 0) c.getString(dataCol).orEmpty() else ""
                 result += Track(
                     id = id,
                     title = c.getString(titleCol).orEmpty(),
@@ -44,6 +48,7 @@ class MediaStoreMusicRepository(private val context: Context) {
                     durationMs = c.getLong(durCol),
                     uri = ContentUris.withAppendedId(collection, id),
                     artworkUri = ContentUris.withAppendedId(ALBUM_ART_URI, albumId),
+                    folder = path.substringBeforeLast('/', ""),
                 )
             }
         }
