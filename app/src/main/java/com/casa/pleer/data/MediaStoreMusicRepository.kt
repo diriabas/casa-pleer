@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import com.casa.pleer.domain.Track
+import java.text.Collator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -22,10 +23,9 @@ class MediaStoreMusicRepository(private val context: Context) {
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
         val args = arrayOf(minDurationMs.toString())
-        val sort = "${MediaStore.Audio.Media.TITLE} COLLATE LOCALIZED ASC"
 
         val result = mutableListOf<Track>()
-        context.contentResolver.query(collection, projection, selection, args, sort)?.use { c ->
+        context.contentResolver.query(collection, projection, selection, args, null)?.use { c ->
             val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
@@ -47,7 +47,8 @@ class MediaStoreMusicRepository(private val context: Context) {
                 )
             }
         }
-        result
+        val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
+        result.sortedWith { a, b -> collator.compare(a.title, b.title) }
     }
 
     private fun cleanUnknown(value: String?): String =
