@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.casa.pleer.ui.components.Artwork
+import com.casa.pleer.ui.theme.glass
 
 private val SLEEP_OPTIONS = listOf(15, 30, 45, 60, 90)
 
@@ -91,18 +92,23 @@ fun NowPlayingScreen(
             shape = RoundedCornerShape(16.dp),
         )
         Spacer(Modifier.height(24.dp))
-        Text(
-            state.title,
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-        )
-        Spacer(Modifier.height(8.dp))
-        if (state.artist.isNotBlank()) {
-            Text(state.artist, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        }
-        if (state.album.isNotBlank()) {
-            Text(state.album, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        Column(
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(20.dp)).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                state.title,
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+            if (state.artist.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(state.artist, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            }
+            if (state.album.isNotBlank()) {
+                Text(state.album, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            }
         }
         Spacer(Modifier.weight(1f))
         Slider(
