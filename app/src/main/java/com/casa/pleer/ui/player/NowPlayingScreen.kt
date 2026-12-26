@@ -1,9 +1,12 @@
 package com.casa.pleer.ui.player
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,9 +14,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,14 +32,24 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.casa.pleer.ui.components.Artwork
+import com.casa.pleer.ui.theme.glass
 
 @Composable
 fun NowPlayingScreen(
@@ -53,13 +69,14 @@ fun NowPlayingScreen(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp)) {
             TextButton(onClick = onBack) { Text("← Назад") }
         }
         Artwork(
             uri = state.artworkUri,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-            shape = RectangleShape,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).aspectRatio(1f),
+            shape = RoundedCornerShape(24.dp),
+            seed = state.title + state.artist,
         )
         Column(
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
@@ -80,7 +97,7 @@ fun NowPlayingScreen(
                 Text(state.album, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding()) {
             ThinSeekBar(
                 value = current,
                 max = maxValue,
@@ -95,19 +112,68 @@ fun NowPlayingScreen(
                 Text(formatTime(current.toLong()), style = MaterialTheme.typography.bodySmall)
                 Text(formatTime(state.durationMs), style = MaterialTheme.typography.bodySmall)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(18.dp))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onPrevious) { Text("Пред.") }
-                Button(onClick = onTogglePlayPause, shape = RoundedCornerShape(24.dp)) {
-                    Text(if (state.isPlaying) "Пауза" else "Играть")
-                }
-                TextButton(onClick = onNext) { Text("След.") }
+                RoundButton(Glyph.Prev, 56.dp, false, onPrevious)
+                RoundButton(if (state.isPlaying) Glyph.Pause else Glyph.Play, 76.dp, true, onTogglePlayPause)
+                RoundButton(Glyph.Next, 56.dp, false, onNext)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+private enum class Glyph { Prev, Next, Play, Pause }
+
+@Composable
+private fun RoundButton(glyph: Glyph, size: Dp, filled: Boolean, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    val tint = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val base = Modifier.size(size)
+    val look = if (filled) {
+        base
+            .shadow(14.dp, CircleShape, ambientColor = primary, spotColor = primary)
+            .clip(CircleShape)
+            .background(primary)
+    } else {
+        base.glass(CircleShape)
+    }
+    Box(look.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size * 0.6f)) { drawGlyph(glyph, tint) }
+    }
+}
+
+private fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
+    val w = size.width
+    val h = size.height
+    val join = Stroke(width = w * 0.08f, join = StrokeJoin.Round)
+    fun tri(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float) {
+        val p = Path().apply {
+            moveTo(w * ax, h * ay)
+            lineTo(w * bx, h * by)
+            lineTo(w * cx, h * cy)
+            close()
+        }
+        drawPath(p, color)
+        drawPath(p, color, style = join)
+    }
+    when (glyph) {
+        Glyph.Play -> tri(0.30f, 0.18f, 0.30f, 0.82f, 0.84f, 0.50f)
+        Glyph.Pause -> {
+            drawRoundRect(color, Offset(w * 0.22f, h * 0.18f), Size(w * 0.20f, h * 0.64f), CornerRadius(w * 0.07f))
+            drawRoundRect(color, Offset(w * 0.58f, h * 0.18f), Size(w * 0.20f, h * 0.64f), CornerRadius(w * 0.07f))
+        }
+        Glyph.Prev -> {
+            drawRoundRect(color, Offset(w * 0.12f, h * 0.20f), Size(w * 0.12f, h * 0.60f), CornerRadius(w * 0.05f))
+            tri(0.88f, 0.20f, 0.88f, 0.80f, 0.34f, 0.50f)
+        }
+        Glyph.Next -> {
+            drawRoundRect(color, Offset(w * 0.76f, h * 0.20f), Size(w * 0.12f, h * 0.60f), CornerRadius(w * 0.05f))
+            tri(0.12f, 0.20f, 0.12f, 0.80f, 0.66f, 0.50f)
         }
     }
 }
