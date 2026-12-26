@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -13,10 +14,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import com.casa.pleer.ui.library.LibraryScreen
 import com.casa.pleer.ui.player.MiniPlayer
+import com.casa.pleer.ui.player.NowPlayingScreen
 import com.casa.pleer.ui.player.PlayerViewModel
 
 class MainActivity : ComponentActivity() {
@@ -32,21 +37,36 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val player by playerViewModel.state.collectAsState()
-                Scaffold(
-                    bottomBar = {
-                        if (player.hasMedia) {
-                            MiniPlayer(
-                                state = player,
-                                onTogglePlayPause = playerViewModel::togglePlayPause,
-                                onNext = playerViewModel::next,
-                            )
-                        }
-                    },
-                ) { padding ->
-                    LibraryScreen(
-                        onTrackClick = playerViewModel::play,
-                        modifier = Modifier.padding(padding),
+                var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+
+                if (showNowPlaying && player.hasMedia) {
+                    BackHandler { showNowPlaying = false }
+                    NowPlayingScreen(
+                        state = player,
+                        onBack = { showNowPlaying = false },
+                        onSeek = playerViewModel::seekTo,
+                        onTogglePlayPause = playerViewModel::togglePlayPause,
+                        onNext = playerViewModel::next,
+                        onPrevious = playerViewModel::previous,
                     )
+                } else {
+                    Scaffold(
+                        bottomBar = {
+                            if (player.hasMedia) {
+                                MiniPlayer(
+                                    state = player,
+                                    onClick = { showNowPlaying = true },
+                                    onTogglePlayPause = playerViewModel::togglePlayPause,
+                                    onNext = playerViewModel::next,
+                                )
+                            }
+                        },
+                    ) { padding ->
+                        LibraryScreen(
+                            onTrackClick = playerViewModel::play,
+                            modifier = Modifier.padding(padding),
+                        )
+                    }
                 }
             }
         }

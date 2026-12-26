@@ -5,22 +5,29 @@ import android.content.ComponentName
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.casa.pleer.domain.Track
 import com.casa.pleer.playback.PlaybackService
 import com.casa.pleer.playback.toMediaItem
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class PlayerState(
     val hasMedia: Boolean = false,
     val title: String = "",
     val artist: String = "",
+    val album: String = "",
     val artworkUri: Uri? = null,
     val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
 )
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
@@ -46,6 +53,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             },
             ContextCompat.getMainExecutor(app),
         )
+        viewModelScope.launch {
+            while (true) {
+                delay(500)
+                controller?.let { if (it.isPlaying) publish(it) }
+            }
+        }
     }
 
     private fun publish(player: Player) {
@@ -54,8 +67,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             hasMedia = player.currentMediaItem != null,
             title = md.title?.toString().orEmpty(),
             artist = md.artist?.toString().orEmpty(),
+            album = md.albumTitle?.toString().orEmpty(),
             artworkUri = md.artworkUri,
             isPlaying = player.isPlaying,
+            positionMs = player.currentPosition.coerceAtLeast(0L),
+            durationMs = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L,
         )
     }
 
@@ -73,6 +89,17 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun next() {
         controller?.seekToNext()
+    }
+
+    fun previous() {
+        controller?.seekToPrevious()
+    }
+
+    fun seekTo(positionMs: Long) {
+        controller?.let {
+            it.seekTo(positionMs)
+            publish(it)
+        }
     }
 
     override fun onCleared() {
