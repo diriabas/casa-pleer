@@ -3,6 +3,7 @@ package com.casa.pleer.ui.player
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import androidx.media3.session.SessionToken
 import com.casa.pleer.domain.Track
 import com.casa.pleer.playback.PlaybackService
 import com.casa.pleer.playback.toMediaItem
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var controller: MediaController? = null
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    private var sleepJob: Job? = null
+    private val _sleepRemainingMs = MutableStateFlow(0L)
+    val sleepRemainingMs: StateFlow<Long> = _sleepRemainingMs.asStateFlow()
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = publish(player)
@@ -102,7 +108,28 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setSleepTimer(minutes: Int?) {
+        sleepJob?.cancel()
+        sleepJob = null
+        if (minutes == null) {
+            _sleepRemainingMs.value = 0L
+            return
+        }
+        val end = SystemClock.elapsedRealtime() + minutes * 60_000L
+        sleepJob = viewModelScope.launch {
+            while (true) {
+                val left = end - SystemClock.elapsedRealtime()
+                if (left <= 0L) break
+                _sleepRemainingMs.value = left
+                delay(1000)
+            }
+            _sleepRemainingMs.value = 0L
+            controller?.pause()
+        }
+    }
+
     override fun onCleared() {
+        sleepJob?.cancel()
         controller?.run {
             removeListener(listener)
             release()

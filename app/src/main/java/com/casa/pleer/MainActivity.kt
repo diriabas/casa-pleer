@@ -37,17 +37,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val player by playerViewModel.state.collectAsState()
+                val sleepRemaining by playerViewModel.sleepRemainingMs.collectAsState()
                 var showNowPlaying by rememberSaveable { mutableStateOf(false) }
 
                 if (showNowPlaying && player.hasMedia) {
                     BackHandler { showNowPlaying = false }
                     NowPlayingScreen(
                         state = player,
+                        sleepRemainingMs = sleepRemaining,
                         onBack = { showNowPlaying = false },
                         onSeek = playerViewModel::seekTo,
                         onTogglePlayPause = playerViewModel::togglePlayPause,
                         onNext = playerViewModel::next,
                         onPrevious = playerViewModel::previous,
+                        onSetSleepTimer = playerViewModel::setSleepTimer,
                     )
                 } else {
                     Scaffold(

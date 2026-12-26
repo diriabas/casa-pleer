@@ -1,6 +1,7 @@
 package com.casa.pleer.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -26,17 +29,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.casa.pleer.ui.components.Artwork
 
+private val SLEEP_OPTIONS = listOf(15, 30, 45, 60, 90)
+
 @Composable
 fun NowPlayingScreen(
     state: PlayerState,
+    sleepRemainingMs: Long,
     onBack: () -> Unit,
     onSeek: (Long) -> Unit,
     onTogglePlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onSetSleepTimer: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var dragValue by remember { mutableStateOf<Float?>(null) }
+    var sleepMenu by remember { mutableStateOf(false) }
     val maxValue = state.durationMs.coerceAtLeast(1L).toFloat()
     val current = (dragValue ?: state.positionMs.toFloat()).coerceIn(0f, maxValue)
 
@@ -44,8 +52,37 @@ fun NowPlayingScreen(
         modifier = modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             TextButton(onClick = onBack) { Text("Back") }
+            Box {
+                TextButton(onClick = { sleepMenu = true }) {
+                    Text(if (sleepRemainingMs > 0L) "Sleep ${formatTime(sleepRemainingMs)}" else "Sleep timer")
+                }
+                DropdownMenu(expanded = sleepMenu, onDismissRequest = { sleepMenu = false }) {
+                    SLEEP_OPTIONS.forEach { min ->
+                        DropdownMenuItem(
+                            text = { Text("$min min") },
+                            onClick = {
+                                onSetSleepTimer(min)
+                                sleepMenu = false
+                            },
+                        )
+                    }
+                    if (sleepRemainingMs > 0L) {
+                        DropdownMenuItem(
+                            text = { Text("Turn off") },
+                            onClick = {
+                                onSetSleepTimer(null)
+                                sleepMenu = false
+                            },
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.weight(1f))
         Artwork(
