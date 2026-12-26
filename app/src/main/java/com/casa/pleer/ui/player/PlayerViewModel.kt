@@ -2,6 +2,7 @@ package com.casa.pleer.ui.player
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -30,17 +31,26 @@ data class PlayerState(
     val isPlaying: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val speed: Float = 1f,
+)
+
+data class SleepState(
+    val remainingMs: Long = 0L,
+    val totalMs: Long = 0L,
+    val afterTrack: Boolean = false,
+    val waitingForTrackEnd: Boolean = false,
 )
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
+    private val prefs = app.getSharedPreferences("casa_settings", Context.MODE_PRIVATE)
     private var controller: MediaController? = null
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     private var sleepJob: Job? = null
-    private val _sleepRemainingMs = MutableStateFlow(0L)
-    val sleepRemainingMs: StateFlow<Long> = _sleepRemainingMs.asStateFlow()
+    private val _sleep = MutableStateFlow(SleepState())
+    val sleep: StateFlow<SleepState> = _sleep.asStateFlow()
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = publish(player)
@@ -54,6 +64,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { future.get() }.getOrNull()?.let { c ->
                     controller = c
                     c.addListener(listener)
+                    val saved = prefs.getFloat("speed", 1f)
+                    if (saved != 1f) c.setPlaybackSpeed(saved)
                     publish(c)
                 }
             },
@@ -78,6 +90,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             isPlaying = player.isPlaying,
             positionMs = player.currentPosition.coerceAtLeast(0L),
             durationMs = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L,
+            speed = player.playbackParameters.speed,
         )
     }
 
@@ -108,23 +121,64 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setSleepTimer(minutes: Int?) {
+    fun setSpeed(speed: Float) {
+        prefs.edit().putFloat("speed", speed).apply()
+        controller?.let {
+            it.setPlaybackSpeed(speed)
+            publish(it)
+        }
+    }
+
+    fun setSleepTimer(minutes: Int?, afterTrack: Boolean = false) {
         sleepJob?.cancel()
         sleepJob = null
-        if (minutes == null) {
-            _sleepRemainingMs.value = 0L
+        runCatching { controller?.volume = 1f }
+        if (minutes == null || minutes <= 0) {
+            _sleep.value = SleepState()
             return
         }
-        val end = SystemClock.elapsedRealtime() + minutes * 60_000L
+        val total = minutes * 60_000L
+        val end = SystemClock.elapsedRealtime() + total
         sleepJob = viewModelScope.launch {
             while (true) {
                 val left = end - SystemClock.elapsedRealtime()
                 if (left <= 0L) break
-                _sleepRemainingMs.value = left
+                _sleep.value = SleepState(left, total, afterTrack)
                 delay(1000)
             }
-            _sleepRemainingMs.value = 0L
-            controller?.pause()
+            if (afterTrack) {
+                _sleep.value = SleepState(0L, total, true, true)
+                pauseAtTrackEnd()
+            } else {
+                fadeOutAndPause()
+            }
+            _sleep.value = SleepState()
+        }
+    }
+
+    private suspend fun fadeOutAndPause() {
+        val c = controller ?: return
+        if (c.isPlaying) {
+            for (i in 1..20) {
+                runCatching { c.volume = 1f - i / 20f }
+                delay(150)
+            }
+        }
+        c.pause()
+        runCatching { c.volume = 1f }
+    }
+
+    private suspend fun pauseAtTrackEnd() {
+        val c = controller ?: return
+        val index = c.currentMediaItemIndex
+        while (c.isPlaying) {
+            val dur = c.duration
+            val nearEnd = dur != C.TIME_UNSET && dur > 0L && c.currentPosition >= dur - 120L
+            if (c.currentMediaItemIndex != index || nearEnd) {
+                c.pause()
+                break
+            }
+            delay(40)
         }
     }
 

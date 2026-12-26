@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,7 @@ private val AUDIO_PERMISSION =
 @Composable
 fun LibraryScreen(
     onTrackClick: (tracks: List<Track>, index: Int) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = viewModel(),
 ) {
@@ -70,11 +72,14 @@ fun LibraryScreen(
     LaunchedEffect(granted) { if (granted) viewModel.refresh() }
 
     Column(modifier.fillMaxSize()) {
-        Text(
-            "Casa Pleer v$versionName",
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Casa Pleer v$versionName", style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = onOpenSettings) { Text("Settings") }
+        }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
                 !granted -> Column(
@@ -108,6 +113,7 @@ private fun TrackList(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> U
                 it.album.contains(q, ignoreCase = true)
         }
     }
+    val onS = MaterialTheme.colorScheme.onSurface
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query,
@@ -119,10 +125,10 @@ private fun TrackList(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> U
                 if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Clear") }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White.copy(alpha = 0.14f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.10f),
-                focusedBorderColor = Color.White.copy(alpha = 0.7f),
-                unfocusedBorderColor = Color.White.copy(alpha = 0.3f),
+                focusedContainerColor = onS.copy(alpha = 0.10f),
+                unfocusedContainerColor = onS.copy(alpha = 0.07f),
+                focusedBorderColor = onS.copy(alpha = 0.7f),
+                unfocusedBorderColor = onS.copy(alpha = 0.3f),
             ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         )
