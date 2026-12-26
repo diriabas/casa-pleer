@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casa.pleer.domain.Track
+import com.casa.pleer.ui.components.Artwork
 
 private val AUDIO_PERMISSION =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
@@ -80,6 +82,7 @@ private fun TrackList(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> U
         itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
             ListItem(
                 modifier = Modifier.clickable { onTrackClick(tracks, index) },
+                leadingContent = { Artwork(track.artworkUri, Modifier.size(48.dp)) },
                 headlineContent = { Text(track.title, maxLines = 1) },
                 supportingContent = {
                     Text(listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" • "), maxLines = 1)
