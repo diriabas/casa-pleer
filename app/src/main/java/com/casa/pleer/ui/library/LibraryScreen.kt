@@ -220,12 +220,8 @@ private fun LibraryContent(tracks: List<Track>, onTrackClick: (List<Track>, Int)
                     }
                     Spacer(Modifier.weight(1f))
                     Text(
-                        when (cols) {
-                            0 -> "☰"
-                            2 -> "▦ 2"
-                            else -> "▦ 3"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
+                        if (cols == 0) "☰" else "▦",
+                        style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier
                             .clickable {
                                 cols = when (cols) {
