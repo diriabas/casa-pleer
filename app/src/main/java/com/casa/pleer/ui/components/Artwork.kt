@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.casa.pleer.ui.theme.LocalThemeGradient
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -57,11 +58,11 @@ private val monogramPath: Path by lazy {
 
 @Composable
 fun GeneratedCover(seed: String, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val menu = scheme.surfaceContainer.copy(alpha = 1f)
-    val base = if (menu.luminance() > 0.45f) lerp(scheme.primary, Color.Black, 0.6f) else menu
-    val inner = lerp(base, Color.White, 0.12f)
-    val outer = lerp(base, Color.Black, 0.30f)
+    val grad = LocalThemeGradient.current
+    val mid = grad[1]
+    val k = if (mid.luminance() > 0.5f) 0.6f else 0.32f
+    val inner = lerp(mid, Color.Black, k)
+    val outer = lerp(grad.first(), Color.Black, k + 0.25f)
     val gold = Brush.linearGradient(
         listOf(
             Color(0xFFFFF3C4),
@@ -84,11 +85,11 @@ fun GeneratedCover(seed: String, modifier: Modifier = Modifier) {
                 radius = u * 0.85f,
             ),
         )
-        val k = u / 108f
+        val s = u / 108f
         val c = Offset(54f, 54f)
         withTransform({
             translate((w - u) / 2f, (h - u) / 2f)
-            scale(k, k, pivot = Offset.Zero)
+            scale(s, s, pivot = Offset.Zero)
         }) {
             drawCircle(
                 Brush.radialGradient(listOf(Color(0x30FFD479), Color.Transparent), center = c, radius = 42f),

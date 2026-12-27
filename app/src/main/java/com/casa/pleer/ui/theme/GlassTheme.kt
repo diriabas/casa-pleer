@@ -120,6 +120,10 @@ val LocalGlassStyle = staticCompositionLocalOf {
     GlassStyle(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.08f))
 }
 
+val LocalThemeGradient = staticCompositionLocalOf {
+    listOf(Color(0xFF141E5A), Color(0xFF4A1F7A), Color(0xFF0E5F7F))
+}
+
 @Composable
 fun AppTheme(themeId: String, content: @Composable () -> Unit) {
     val t = themeById(themeId)
@@ -161,6 +165,7 @@ fun AppTheme(themeId: String, content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalContentColor provides t.content,
             LocalGlassStyle provides GlassStyle(t.fill, t.borderHi, t.borderLo),
+            LocalThemeGradient provides t.gradient,
         ) {
             Box(
                 Modifier

@@ -12,8 +12,8 @@ android {
         applicationId = "com.casa.pleer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.2.1"
+        versionCode = 9
+        versionName = "0.2.2"
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH")
