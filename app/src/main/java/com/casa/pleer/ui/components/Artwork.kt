@@ -60,9 +60,9 @@ private val monogramPath: Path by lazy {
 fun GeneratedCover(seed: String, modifier: Modifier = Modifier) {
     val grad = LocalThemeGradient.current
     val mid = grad[1]
-    val k = if (mid.luminance() > 0.5f) 0.6f else 0.32f
-    val inner = lerp(mid, Color.Black, k)
-    val outer = lerp(grad.first(), Color.Black, k + 0.25f)
+    val light = mid.luminance() > 0.5f
+    val inner = lerp(mid, Color.Black, if (light) 0.40f else 0.15f)
+    val outer = lerp(mid, Color.Black, if (light) 0.55f else 0.28f)
     val gold = Brush.linearGradient(
         listOf(
             Color(0xFFFFF3C4),
