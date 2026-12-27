@@ -40,8 +40,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,6 +64,7 @@ import com.casa.pleer.data.Playlist
 import com.casa.pleer.data.PlaylistRepository
 import com.casa.pleer.domain.Track
 import com.casa.pleer.ui.components.Artwork
+import com.casa.pleer.ui.components.CompactField
 import com.casa.pleer.ui.theme.glass
 
 private val AUDIO_PERMISSION =
@@ -363,24 +362,21 @@ private fun AllTracks(
                 it.album.contains(q, ignoreCase = true)
         }
     }
-    val onS = MaterialTheme.colorScheme.onSurface
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
+        CompactField(
             value = query,
             onValueChange = { query = it },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            placeholder = { Text("Поиск: название, исполнитель, альбом") },
-            trailingIcon = {
-                if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Очистить") }
+            placeholder = "Поиск",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            trailing = {
+                if (query.isNotEmpty()) {
+                    Text(
+                        "✕",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.clickable { query = "" }.padding(start = 8.dp),
+                    )
+                }
             },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = onS.copy(alpha = 0.10f),
-                unfocusedContainerColor = onS.copy(alpha = 0.07f),
-                focusedBorderColor = onS.copy(alpha = 0.7f),
-                unfocusedBorderColor = onS.copy(alpha = 0.3f),
-            ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         )
         if (filtered.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -665,32 +661,35 @@ private fun NameDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var text by remember { mutableStateOf(initial) }
+    var name by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                label = { Text("Название") },
+            CompactField(
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "Название",
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
-            TextButton(onClick = { if (text.isNotBlank()) onConfirm(text.trim()) }) { Text(confirmLabel) }
+            TextButton(onClick = {
+                val n = name.trim()
+                if (n.isNotEmpty()) onConfirm(n)
+            }) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )
 }
 
 private fun trackWord(n: Int): String {
-    val mod100 = n % 100
-    val mod10 = n % 10
+    val m100 = n % 100
+    val m10 = n % 10
     return when {
-        mod100 in 11..14 -> "треков"
-        mod10 == 1 -> "трек"
-        mod10 in 2..4 -> "трека"
+        m100 in 11..14 -> "треков"
+        m10 == 1 -> "трек"
+        m10 in 2..4 -> "трека"
         else -> "треков"
     }
 }
