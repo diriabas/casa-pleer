@@ -11,16 +11,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun Artwork(
@@ -44,44 +49,58 @@ fun Artwork(
     }
 }
 
+private val monogramPath: Path by lazy {
+    PathParser().parsePathString(MONOGRAM_PATH).toPath().apply { fillType = PathFillType.EvenOdd }
+}
+
 @Composable
 fun GeneratedCover(seed: String, modifier: Modifier = Modifier) {
-    val h = seed.hashCode()
-    val hue1 = ((h and 0x7fffffff) % 360).toFloat()
-    val hue2 = (hue1 + 40f + ((h ushr 9) and 0x3f)) % 360f
-    val c1 = Color.hsv(hue1, 0.55f, 0.55f)
-    val c2 = Color.hsv(hue2, 0.65f, 0.88f)
-    val white = Color.White.copy(alpha = 0.92f)
+    val gold = Brush.linearGradient(
+        listOf(
+            Color(0xFFFFF3C4),
+            Color(0xFFF0C75E),
+            Color(0xFFC48A1E),
+            Color(0xFFF3D77E),
+            Color(0xFF9A640F),
+        ),
+        start = Offset(14f, 12f),
+        end = Offset(94f, 96f),
+    )
     Canvas(modifier) {
         val w = size.width
-        val hh = size.height
-        val u = minOf(w, hh)
-        drawRect(Brush.linearGradient(listOf(c1, c2), start = Offset.Zero, end = Offset(w, hh)))
-        drawCircle(Color.White.copy(alpha = 0.10f), w * 0.55f, Offset(w * 0.9f, hh * 0.1f))
-        drawCircle(Color.White.copy(alpha = 0.08f), w * 0.45f, Offset(w * 0.05f, hh * 0.95f))
-        val cx = w / 2f
-        val cy = hh / 2f
-        for (i in 1..3) {
+        val h = size.height
+        val u = minOf(w, h)
+        drawRect(
+            Brush.radialGradient(
+                listOf(Color(0xFF263A63), Color(0xFF0D1630)),
+                center = Offset(w / 2f, h * 0.45f),
+                radius = u * 0.85f,
+            ),
+        )
+        val k = u / 108f
+        val c = Offset(54f, 54f)
+        withTransform({
+            translate((w - u) / 2f, (h - u) / 2f)
+            scale(k, k, pivot = Offset.Zero)
+        }) {
             drawCircle(
-                Color.White.copy(alpha = 0.12f),
-                u * (0.18f + 0.10f * i),
-                Offset(cx, cy),
-                style = Stroke(width = u * 0.008f),
+                Brush.radialGradient(listOf(Color(0x30FFD479), Color.Transparent), center = c, radius = 42f),
+                radius = 42f,
+                center = c,
             )
+            drawCircle(gold, 47.5f, c, alpha = 0.9f, style = Stroke(width = 0.5f))
+            drawCircle(gold, 44.3f, c, alpha = 0.6f, style = Stroke(width = 0.25f))
+            val step = (2.0 * PI / 48.0)
+            for (i in 0 until 48) {
+                val a = i * step
+                val big = i % 12 == 0
+                val p = Offset(54f + 45.9f * cos(a).toFloat(), 54f + 45.9f * sin(a).toFloat())
+                drawCircle(gold, if (big) 1.0f else 0.38f, p, alpha = if (big) 1f else 0.8f)
+            }
+            translate(0.4f, 0.7f) {
+                drawPath(monogramPath, Color(0x59000000))
+            }
+            drawPath(monogramPath, gold)
         }
-        val r = u * 0.07f
-        val headX = cx - u * 0.05f
-        val headY = cy + u * 0.10f
-        drawOval(white, Offset(headX - r * 1.2f, headY - r), Size(r * 2.4f, r * 2f))
-        val stemX = headX + r * 1.1f
-        val top = cy - u * 0.14f
-        drawLine(white, Offset(stemX, headY), Offset(stemX, top), strokeWidth = u * 0.025f, cap = StrokeCap.Round)
-        val flag = Path().apply {
-            moveTo(stemX, top)
-            cubicTo(stemX + u * 0.10f, top + u * 0.02f, stemX + u * 0.12f, top + u * 0.10f, stemX + u * 0.08f, top + u * 0.14f)
-            cubicTo(stemX + u * 0.09f, top + u * 0.07f, stemX + u * 0.04f, top + u * 0.06f, stemX, top + u * 0.06f)
-            close()
-        }
-        drawPath(flag, white)
     }
 }
