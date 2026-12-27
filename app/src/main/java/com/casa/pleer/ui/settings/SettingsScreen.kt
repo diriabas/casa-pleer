@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,17 +84,23 @@ fun SettingsScreen(
     var confirmReset by remember { mutableStateOf(false) }
     val onSurface = MaterialTheme.colorScheme.onSurface
 
-    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("Back") }
+            TextButton(onClick = onBack) { Text("← Назад") }
             Spacer(Modifier.width(8.dp))
-            Text("Settings", style = MaterialTheme.typography.titleLarge)
+            Text("Настройки", style = MaterialTheme.typography.titleLarge)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Section("🎨", "Theme") {
+            Section("🎨", "Тема") {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -103,7 +111,7 @@ fun SettingsScreen(
                 }
             }
 
-            Section("⏱", "Sleep timer") {
+            Section("⏱", "Таймер сна") {
                 val fraction =
                     if (sleep.totalMs > 0L && sleep.remainingMs > 0L) sleep.remainingMs.toFloat() / sleep.totalMs else 0f
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -124,9 +132,9 @@ fun SettingsScreen(
                         )
                         Text(
                             when {
-                                sleep.waitingForTrackEnd -> "finishing track"
-                                sleep.remainingMs > 0L -> "until pause"
-                                else -> "timer off"
+                                sleep.waitingForTrackEnd -> "доигрываем трек"
+                                sleep.remainingMs > 0L -> "до паузы"
+                                else -> "таймер выключен"
                             },
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -138,10 +146,10 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     listOf(15, 30, 60).forEach { m ->
-                        FilterChip(selected = false, onClick = { onSetSleepTimer(m, afterTrack) }, label = { Text("$m min") })
+                        FilterChip(selected = false, onClick = { onSetSleepTimer(m, afterTrack) }, label = { Text("$m мин") })
                     }
                     if (sleep.remainingMs > 0L || sleep.waitingForTrackEnd) {
-                        FilterChip(selected = false, onClick = { onSetSleepTimer(null, false) }, label = { Text("Turn off") })
+                        FilterChip(selected = false, onClick = { onSetSleepTimer(null, false) }, label = { Text("Выключить") })
                     }
                 }
                 Row(
@@ -149,7 +157,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Finish current track", modifier = Modifier.weight(1f))
+                    Text("Доиграть текущий трек", modifier = Modifier.weight(1f))
                     Switch(checked = afterTrack, onCheckedChange = { afterTrack = it })
                 }
                 Row(
@@ -159,7 +167,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = customMinutes,
                         onValueChange = { customMinutes = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Minutes") },
+                        label = { Text("Минуты") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(130.dp),
@@ -167,12 +175,12 @@ fun SettingsScreen(
                     Spacer(Modifier.width(12.dp))
                     Button(onClick = {
                         customMinutes.toIntOrNull()?.takeIf { it > 0 }?.let { onSetSleepTimer(it, afterTrack) }
-                    }) { Text("Start") }
+                    }) { Text("Старт") }
                 }
             }
 
-            Section("▶", "Playback") {
-                Text("Speed", style = MaterialTheme.typography.bodyMedium)
+            Section("▶", "Воспроизведение") {
+                Text("Скорость", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(4.dp))
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
@@ -191,22 +199,22 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Pause on calls and other audio", modifier = Modifier.weight(1f))
+                    Text("Пауза при звонках и других звуках", modifier = Modifier.weight(1f))
                     Switch(checked = handleFocus, onCheckedChange = onHandleFocus)
                 }
             }
 
-            Section("🎚", "Equalizer") {
+            Section("🎚", "Эквалайзер") {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Enabled")
+                    Text("Включён")
                     Switch(checked = eq.enabled, onCheckedChange = onEqEnabled, enabled = eq.available)
                 }
                 if (!eq.available) {
-                    Text("Not available yet. Start playing a track.", style = MaterialTheme.typography.bodySmall)
+                    Text("Пока недоступен: запустите любой трек.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     if (eq.presets.isNotEmpty()) {
                         Row(
@@ -239,30 +247,30 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     if (eq.bassSupported) {
-                        Text("Bass boost  ${eq.bassStrength / 10}%", style = MaterialTheme.typography.bodySmall)
+                        Text("Усиление баса  ${eq.bassStrength / 10}%", style = MaterialTheme.typography.bodySmall)
                         Slider(
                             value = eq.bassStrength.toFloat(),
                             onValueChange = { onBass(it.toInt()) },
                             valueRange = 0f..1000f,
                         )
                     } else {
-                        Text("Bass boost is not supported on this device.", style = MaterialTheme.typography.bodySmall)
+                        Text("Усиление баса не поддерживается на этом устройстве.", style = MaterialTheme.typography.bodySmall)
                     }
                     if (eq.virtSupported) {
-                        Text("Surround  ${eq.virtStrength / 10}%", style = MaterialTheme.typography.bodySmall)
+                        Text("Объёмный звук  ${eq.virtStrength / 10}%", style = MaterialTheme.typography.bodySmall)
                         Slider(
                             value = eq.virtStrength.toFloat(),
                             onValueChange = { onVirtualizer(it.toInt()) },
                             valueRange = 0f..1000f,
                         )
                     } else {
-                        Text("Surround is not supported on this device.", style = MaterialTheme.typography.bodySmall)
+                        Text("Объёмный звук не поддерживается на этом устройстве.", style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = onEqReset) { Text("Reset equalizer") }
+                    TextButton(onClick = onEqReset) { Text("Сбросить эквалайзер") }
                 }
             }
 
-            Section("ℹ", "About") {
+            Section("ℹ", "О приложении") {
                 Text("Casa Pleer v$versionName", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = {
@@ -272,7 +280,7 @@ fun SettingsScreen(
                     } else {
                         confirmReset = true
                     }
-                }) { Text(if (confirmReset) "Tap again to confirm" else "Reset all settings") }
+                }) { Text(if (confirmReset) "Нажмите ещё раз для подтверждения" else "Сбросить все настройки") }
             }
             Spacer(Modifier.height(16.dp))
         }

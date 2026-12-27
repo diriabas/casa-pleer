@@ -48,7 +48,7 @@ fun MiniPlayer(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(state.artworkUri, Modifier.size(40.dp))
+            Artwork(state.artworkUri, Modifier.size(40.dp), seed = state.title + state.artist)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(state.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -56,8 +56,8 @@ fun MiniPlayer(
                     Text(state.artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            TextButton(onClick = onTogglePlayPause) { Text(if (state.isPlaying) "Pause" else "Play") }
-            TextButton(onClick = onNext) { Text("Next") }
+            TextButton(onClick = onTogglePlayPause) { Text(if (state.isPlaying) "Пауза" else "Играть") }
+            TextButton(onClick = onNext) { Text("След.") }
         }
     }
 }
