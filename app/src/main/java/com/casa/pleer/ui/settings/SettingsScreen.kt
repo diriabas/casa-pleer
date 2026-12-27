@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,13 +23,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.casa.pleer.playback.EqState
+import com.casa.pleer.ui.components.CompactField
 import com.casa.pleer.ui.player.SleepState
 import com.casa.pleer.ui.theme.AppThemes
 import com.casa.pleer.ui.theme.ThemeSpec
@@ -89,21 +89,21 @@ fun SettingsScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← Назад") }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(4.dp))
             Text("Настройки", style = MaterialTheme.typography.titleLarge)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Section("🎨", "Тема") {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     AppThemes.forEach { t ->
                         ThemeCard(t, t.id == themeId) { onThemeSelected(t.id) }
@@ -114,77 +114,77 @@ fun SettingsScreen(
             Section("⏱", "Таймер сна") {
                 val fraction =
                     if (sleep.totalMs > 0L && sleep.remainingMs > 0L) sleep.remainingMs.toFloat() / sleep.totalMs else 0f
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier.size(140.dp),
-                        strokeWidth = 8.dp,
-                        trackColor = onSurface.copy(alpha = 0.15f),
-                    )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            when {
-                                sleep.waitingForTrackEnd -> "..."
-                                sleep.remainingMs > 0L -> formatTime(sleep.remainingMs)
-                                else -> "--:--"
-                            },
-                            style = MaterialTheme.typography.headlineMedium,
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier.fillMaxSize(),
+                            strokeWidth = 6.dp,
+                            trackColor = onSurface.copy(alpha = 0.15f),
                         )
-                        Text(
-                            when {
-                                sleep.waitingForTrackEnd -> "доигрываем трек"
-                                sleep.remainingMs > 0L -> "до паузы"
-                                else -> "таймер выключен"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                when {
+                                    sleep.waitingForTrackEnd -> "..."
+                                    sleep.remainingMs > 0L -> formatTime(sleep.remainingMs)
+                                    else -> "--:--"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                when {
+                                    sleep.waitingForTrackEnd -> "доигрываем"
+                                    sleep.remainingMs > 0L -> "до паузы"
+                                    else -> "выключен"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                            )
+                        }
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(15, 30, 60).forEach { m ->
-                        FilterChip(selected = false, onClick = { onSetSleepTimer(m, afterTrack) }, label = { Text("$m мин") })
-                    }
-                    if (sleep.remainingMs > 0L || sleep.waitingForTrackEnd) {
-                        FilterChip(selected = false, onClick = { onSetSleepTimer(null, false) }, label = { Text("Выключить") })
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Доиграть текущий трек", modifier = Modifier.weight(1f))
-                    Switch(checked = afterTrack, onCheckedChange = { afterTrack = it })
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = customMinutes,
-                        onValueChange = { customMinutes = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Минуты") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(130.dp),
-                    )
                     Spacer(Modifier.width(12.dp))
-                    Button(onClick = {
-                        customMinutes.toIntOrNull()?.takeIf { it > 0 }?.let { onSetSleepTimer(it, afterTrack) }
-                    }) { Text("Старт") }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(15, 30, 60).forEach { m ->
+                                FilterChip(selected = false, onClick = { onSetSleepTimer(m, afterTrack) }, label = { Text("$m") })
+                            }
+                            if (sleep.remainingMs > 0L || sleep.waitingForTrackEnd) {
+                                FilterChip(selected = false, onClick = { onSetSleepTimer(null, false) }, label = { Text("Стоп") })
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Доиграть трек", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Switch(checked = afterTrack, onCheckedChange = { afterTrack = it })
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CompactField(
+                                value = customMinutes,
+                                onValueChange = { customMinutes = it.filter(Char::isDigit).take(3) },
+                                placeholder = "Минуты",
+                                modifier = Modifier.weight(1f),
+                                keyboardType = KeyboardType.Number,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    customMinutes.toIntOrNull()?.takeIf { it > 0 }?.let { onSetSleepTimer(it, afterTrack) }
+                                },
+                                modifier = Modifier.height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            ) { Text("Старт") }
+                        }
+                    }
                 }
             }
 
             Section("▶", "Воспроизведение") {
-                Text("Скорость", style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(4.dp))
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
                         FilterChip(
@@ -195,22 +195,21 @@ fun SettingsScreen(
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Пауза при звонках и других звуках", modifier = Modifier.weight(1f))
+                    Text(
+                        "Пауза при звонках и других звуках",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
                     Switch(checked = handleFocus, onCheckedChange = onHandleFocus)
                 }
             }
 
             Section("🎚", "Эквалайзер") {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Включён")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Включён", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Switch(checked = eq.enabled, onCheckedChange = onEqEnabled, enabled = eq.available)
                 }
                 if (!eq.available) {
@@ -218,8 +217,8 @@ fun SettingsScreen(
                 } else {
                     if (eq.presets.isNotEmpty()) {
                         Row(
-                            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             eq.presets.forEachIndexed { i, name ->
                                 FilterChip(selected = eq.presetIndex == i, onClick = { onEqPreset(i) }, label = { Text(presetRu(name)) })
@@ -245,44 +244,54 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(4.dp))
                     if (eq.bassSupported) {
-                        Text("Усиление баса  ${eq.bassStrength / 10}%", style = MaterialTheme.typography.bodySmall)
+                        Text("Усиление баса  ${eq.bassStrength / 10}%", style = MaterialTheme.typography.labelMedium)
                         Slider(
                             value = eq.bassStrength.toFloat(),
                             onValueChange = { onBass(it.toInt()) },
                             valueRange = 0f..1000f,
+                            modifier = Modifier.height(30.dp),
                         )
                     } else {
                         Text("Усиление баса не поддерживается на этом устройстве.", style = MaterialTheme.typography.bodySmall)
                     }
                     if (eq.virtSupported) {
-                        Text("Объёмный звук  ${eq.virtStrength / 10}%", style = MaterialTheme.typography.bodySmall)
+                        Text("Объёмный звук  ${eq.virtStrength / 10}%", style = MaterialTheme.typography.labelMedium)
                         Slider(
                             value = eq.virtStrength.toFloat(),
                             onValueChange = { onVirtualizer(it.toInt()) },
                             valueRange = 0f..1000f,
+                            modifier = Modifier.height(30.dp),
                         )
                     } else {
                         Text("Объёмный звук не поддерживается на этом устройстве.", style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = onEqReset) { Text("Сбросить эквалайзер") }
+                    TextButton(
+                        onClick = onEqReset,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) { Text("Сбросить эквалайзер") }
                 }
             }
 
             Section("ℹ", "О приложении") {
-                Text("Casa Pleer v$versionName", style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = {
-                    if (confirmReset) {
-                        onResetAll()
-                        confirmReset = false
-                    } else {
-                        confirmReset = true
-                    }
-                }) { Text(if (confirmReset) "Нажмите ещё раз для подтверждения" else "Сбросить все настройки") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Casa Pleer v$versionName", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Button(
+                        onClick = {
+                            if (confirmReset) {
+                                onResetAll()
+                                confirmReset = false
+                            } else {
+                                confirmReset = true
+                            }
+                        },
+                        modifier = Modifier.height(36.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    ) { Text(if (confirmReset) "Подтвердить" else "Сброс настроек") }
+                }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -303,40 +312,40 @@ private fun presetRu(name: String): String = when (name.trim().lowercase()) {
 
 @Composable
 private fun Section(icon: String, title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(20.dp)).padding(16.dp)) {
-        Text("$icon  $title", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(12.dp))
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(12.dp)) {
+        Text("$icon  $title", style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(8.dp))
         content()
     }
 }
 
 @Composable
 private fun ThemeCard(t: ThemeSpec, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     val primary = MaterialTheme.colorScheme.primary
     Column(
-        Modifier.width(96.dp).clickable(onClick = onClick),
+        Modifier.width(80.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(48.dp)
                 .clip(shape)
                 .background(Brush.linearGradient(t.gradient))
-                .border(if (selected) 3.dp else 1.dp, if (selected) primary else Color.White.copy(alpha = 0.35f), shape),
+                .border(if (selected) 2.dp else 1.dp, if (selected) primary else Color.White.copy(alpha = 0.35f), shape),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 Modifier
-                    .fillMaxWidth(0.7f)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .fillMaxWidth(0.6f)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(6.dp))
                     .background(t.fill)
-                    .border(1.dp, t.borderHi, RoundedCornerShape(8.dp)),
+                    .border(1.dp, t.borderHi, RoundedCornerShape(6.dp)),
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             if (selected) "${t.name} ✓" else t.name,
             style = MaterialTheme.typography.labelSmall,
@@ -360,11 +369,11 @@ private fun VerticalBand(
     val current by rememberUpdatedState(onChange)
     Canvas(
         modifier
-            .width(44.dp)
-            .height(170.dp)
+            .width(38.dp)
+            .height(120.dp)
             .pointerInput(min, max, enabled) {
                 if (!enabled) return@pointerInput
-                val pad = 12.dp.toPx()
+                val pad = 10.dp.toPx()
                 detectVerticalDragGestures(
                     onDragStart = { o -> current(levelAt(o.y, size.height.toFloat(), pad, min, max)) },
                     onVerticalDrag = { change, _ ->
@@ -375,19 +384,19 @@ private fun VerticalBand(
             }
             .pointerInput(min, max, enabled) {
                 if (!enabled) return@pointerInput
-                val pad = 12.dp.toPx()
+                val pad = 10.dp.toPx()
                 detectTapGestures { o -> current(levelAt(o.y, size.height.toFloat(), pad, min, max)) }
             },
     ) {
         val cx = size.width / 2f
-        val pad = 12.dp.toPx()
+        val pad = 10.dp.toPx()
         val usable = size.height - 2f * pad
         val frac = if (max > min) (level - min).toFloat() / (max - min) else 0.5f
         val y = pad + usable * (1f - frac.coerceIn(0f, 1f))
         val active = if (enabled) primary else primary.copy(alpha = 0.4f)
-        drawLine(trackColor, Offset(cx, pad), Offset(cx, size.height - pad), strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(active, Offset(cx, y), Offset(cx, size.height - pad), strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(active, radius = 11.dp.toPx(), center = Offset(cx, y))
+        drawLine(trackColor, Offset(cx, pad), Offset(cx, size.height - pad), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(active, Offset(cx, y), Offset(cx, size.height - pad), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(active, radius = 8.dp.toPx(), center = Offset(cx, y))
     }
 }
 
