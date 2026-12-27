@@ -222,7 +222,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             eq.presets.forEachIndexed { i, name ->
-                                FilterChip(selected = eq.presetIndex == i, onClick = { onEqPreset(i) }, label = { Text(name) })
+                                FilterChip(selected = eq.presetIndex == i, onClick = { onEqPreset(i) }, label = { Text(presetRu(name)) })
                             }
                         }
                     }
@@ -285,6 +285,20 @@ fun SettingsScreen(
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+private fun presetRu(name: String): String = when (name.trim().lowercase()) {
+    "normal" -> "Обычный"
+    "classical" -> "Классика"
+    "dance" -> "Танцы"
+    "flat" -> "Ровный"
+    "folk" -> "Фолк"
+    "heavy metal" -> "Метал"
+    "hip hop" -> "Хип-хоп"
+    "jazz" -> "Джаз"
+    "pop" -> "Поп"
+    "rock" -> "Рок"
+    else -> name
 }
 
 @Composable
