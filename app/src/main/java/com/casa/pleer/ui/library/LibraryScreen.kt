@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -130,7 +132,9 @@ fun LibraryScreen(
 private fun LibraryContent(tracks: List<Track>, onTrackClick: (List<Track>, Int) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("casa_settings", Context.MODE_PRIVATE) }
-    var tiles by remember { mutableStateOf(prefs.getBoolean("tiles", false)) }
+    var cols by remember {
+        mutableIntStateOf(prefs.getInt("view_cols", if (prefs.getBoolean("tiles", false)) 2 else 0))
+    }
     val playlists by PlaylistRepository.playlists.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var openFolder by rememberSaveable { mutableStateOf<String?>(null) }
@@ -176,7 +180,7 @@ private fun LibraryContent(tracks: List<Track>, onTrackClick: (List<Track>, Int)
                 TrackColumn(
                     folder.tracks,
                     Modifier.weight(1f),
-                    tiles,
+                    cols,
                     onClick = { i -> onTrackClick(folder.tracks, i) },
                     onMenu = { action = TrackAction(it, null) },
                 )
@@ -199,7 +203,7 @@ private fun LibraryContent(tracks: List<Track>, onTrackClick: (List<Track>, Int)
                     TrackColumn(
                         list,
                         Modifier.weight(1f),
-                        tiles,
+                        cols,
                         onClick = { i -> onTrackClick(list, i) },
                         onMenu = { action = TrackAction(it, playlist.id) },
                     )
@@ -216,22 +220,30 @@ private fun LibraryContent(tracks: List<Track>, onTrackClick: (List<Track>, Int)
                     }
                     Spacer(Modifier.weight(1f))
                     Text(
-                        if (tiles) "☰" else "▦",
-                        style = MaterialTheme.typography.titleLarge,
+                        when (cols) {
+                            0 -> "☰"
+                            2 -> "▦ 2"
+                            else -> "▦ 3"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier
                             .clickable {
-                                tiles = !tiles
-                                prefs.edit().putBoolean("tiles", tiles).apply()
+                                cols = when (cols) {
+                                    0 -> 2
+                                    2 -> 3
+                                    else -> 0
+                                }
+                                prefs.edit().putInt("view_cols", cols).apply()
                             }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
                 when (tab) {
-                    0 -> AllTracks(tracks, tiles, onTrackClick) { action = TrackAction(it, null) }
-                    1 -> FolderList(folders, tiles) { openFolder = it }
+                    0 -> AllTracks(tracks, cols, onTrackClick) { action = TrackAction(it, null) }
+                    1 -> FolderList(folders, cols) { openFolder = it }
                     else -> PlaylistList(
                         playlists = playlists,
-                        tiles = tiles,
+                        cols = cols,
                         onOpen = { openPlaylist = it },
                         onNew = { showNew = true },
                         onRename = { renameId = it },
@@ -348,7 +360,7 @@ private fun LibraryContent(tracks: List<Track>, onTrackClick: (List<Track>, Int)
 @Composable
 private fun AllTracks(
     tracks: List<Track>,
-    tiles: Boolean,
+    cols: Int,
     onTrackClick: (List<Track>, Int) -> Unit,
     onMenu: (Track) -> Unit,
 ) {
@@ -386,7 +398,7 @@ private fun AllTracks(
             TrackColumn(
                 filtered,
                 Modifier.weight(1f),
-                tiles,
+                cols,
                 onClick = { i -> onTrackClick(filtered, i) },
                 onMenu = onMenu,
             )
@@ -398,39 +410,51 @@ private fun AllTracks(
 private fun TrackColumn(
     tracks: List<Track>,
     modifier: Modifier,
-    tiles: Boolean,
+    cols: Int,
     onClick: (Int) -> Unit,
     onMenu: (Track) -> Unit,
 ) {
-    if (tiles) {
+    if (cols > 0) {
+        val small = cols >= 3
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(cols),
             modifier = modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(8.dp),
+            contentPadding = PaddingValues(if (small) 6.dp else 8.dp),
         ) {
             gridItemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
                 Column(
                     Modifier
-                        .padding(4.dp)
-                        .glass(RoundedCornerShape(16.dp))
+                        .padding(if (small) 3.dp else 4.dp)
+                        .fillMaxWidth()
+                        .glass(RoundedCornerShape(if (small) 12.dp else 16.dp))
                         .clickable { onClick(index) }
-                        .padding(8.dp),
+                        .padding(if (small) 6.dp else 8.dp),
                 ) {
                     Artwork(
                         track.artworkUri,
                         Modifier.fillMaxWidth().aspectRatio(1f),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(if (small) 8.dp else 12.dp),
                     )
                     Spacer(Modifier.size(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(track.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(track.artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                track.title,
+                                style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                track.artist.ifBlank { " " },
+                                style = if (small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         Text(
                             "⋮",
                             style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.clickable { onMenu(track) }.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.clickable { onMenu(track) }.padding(horizontal = if (small) 4.dp else 8.dp, vertical = 4.dp),
                         )
                     }
                 }
@@ -470,34 +494,48 @@ private fun TrackColumn(
     }
 }
 
+private fun tileHeight(cols: Int): Dp = if (cols >= 3) 124.dp else 150.dp
+
 @Composable
-private fun FolderList(folders: List<FolderInfo>, tiles: Boolean, onOpen: (String) -> Unit) {
-    if (tiles) {
+private fun TileBody(emoji: String, name: String, subtitle: String, cols: Int) {
+    val small = cols >= 3
+    Column(
+        Modifier.fillMaxSize().padding(if (small) 8.dp else 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(emoji, style = if (small) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.size(4.dp))
+        Text(
+            name,
+            style = if (small) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            minLines = 2,
+            textAlign = TextAlign.Center,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(subtitle, style = if (small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun FolderList(folders: List<FolderInfo>, cols: Int, onOpen: (String) -> Unit) {
+    if (cols > 0) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(cols),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(8.dp),
         ) {
             gridItems(folders, key = { it.path }) { f ->
-                Column(
+                Box(
                     Modifier
                         .padding(4.dp)
                         .fillMaxWidth()
+                        .height(tileHeight(cols))
                         .glass(RoundedCornerShape(16.dp))
-                        .clickable { onOpen(f.path) }
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .clickable { onOpen(f.path) },
                 ) {
-                    Text("📁", style = MaterialTheme.typography.displaySmall)
-                    Spacer(Modifier.size(6.dp))
-                    Text(
-                        f.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        textAlign = TextAlign.Center,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text("${f.tracks.size} ${trackWord(f.tracks.size)}", style = MaterialTheme.typography.bodySmall)
+                    TileBody("📁", f.name, "${f.tracks.size} ${trackWord(f.tracks.size)}", cols)
                 }
             }
         }
@@ -524,7 +562,7 @@ private fun FolderList(folders: List<FolderInfo>, tiles: Boolean, onOpen: (Strin
 @Composable
 private fun PlaylistList(
     playlists: List<Playlist>,
-    tiles: Boolean,
+    cols: Int,
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     onRename: (String) -> Unit,
@@ -538,9 +576,9 @@ private fun PlaylistList(
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text("Плейлистов пока нет. Создайте первый или добавьте трек через ⋮.")
             }
-        } else if (tiles) {
+        } else if (cols > 0) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(cols),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(8.dp),
             ) {
@@ -549,24 +587,11 @@ private fun PlaylistList(
                         Modifier
                             .padding(4.dp)
                             .fillMaxWidth()
+                            .height(tileHeight(cols))
                             .glass(RoundedCornerShape(16.dp))
                             .clickable { onOpen(p.id) },
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text("🎵", style = MaterialTheme.typography.displaySmall)
-                            Spacer(Modifier.size(6.dp))
-                            Text(
-                                p.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2,
-                                textAlign = TextAlign.Center,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text("${p.trackIds.size} ${trackWord(p.trackIds.size)}", style = MaterialTheme.typography.bodySmall)
-                        }
+                        TileBody("🎵", p.name, "${p.trackIds.size} ${trackWord(p.trackIds.size)}", cols)
                         Box(Modifier.align(Alignment.TopEnd)) {
                             PlaylistMenu(onRename = { onRename(p.id) }, onDelete = { onDelete(p.id) })
                         }

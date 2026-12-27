@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,11 @@ private val monogramPath: Path by lazy {
 
 @Composable
 fun GeneratedCover(seed: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val menu = scheme.surfaceContainer.copy(alpha = 1f)
+    val base = if (menu.luminance() > 0.45f) lerp(scheme.primary, Color.Black, 0.6f) else menu
+    val inner = lerp(base, Color.White, 0.12f)
+    val outer = lerp(base, Color.Black, 0.30f)
     val gold = Brush.linearGradient(
         listOf(
             Color(0xFFFFF3C4),
@@ -72,7 +79,7 @@ fun GeneratedCover(seed: String, modifier: Modifier = Modifier) {
         val u = minOf(w, h)
         drawRect(
             Brush.radialGradient(
-                listOf(Color(0xFF263A63), Color(0xFF0D1630)),
+                listOf(inner, outer),
                 center = Offset(w / 2f, h * 0.45f),
                 radius = u * 0.85f,
             ),
