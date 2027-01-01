@@ -46,3 +46,14 @@ jobs:
           prerelease: true
           files: app/build/outputs/apk/debug/*.apk
           fail_on_unmatched_files: true
+      - name: Assemble release
+        run: ./gradlew :app:assembleRelease
+      - name: Publish release APK
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: release-latest
+          name: Release build (latest)
+          prerelease: true
+          files: app/build/outputs/apk/release/*.apk
+          fail_on_unmatched_files: true
